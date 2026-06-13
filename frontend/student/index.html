@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistant Académique — Étudiant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; }
+  header { background: #1e3a5f; color: white; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.1rem; font-weight: 600; }
+  #wallet-info { font-size: 0.8rem; opacity: 0.85; }
+  #connect-btn { background: white; color: #1e3a5f; border: none; padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+  main { max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media(max-width:700px){ main { grid-template-columns: 1fr; } }
+
+  .card { background: white; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #1e3a5f; border-bottom: 2px solid #e8f0fe; padding-bottom: 0.5rem; }
+
+  /* Chat */
+  #chat-card { grid-column: 1 / -1; }
+  #chat-messages { height: 300px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; background: #fafafa; }
+  .msg { max-width: 80%; padding: 0.6rem 0.9rem; border-radius: 10px; font-size: 0.9rem; line-height: 1.5; }
+  .msg.user { background: #1e3a5f; color: white; align-self: flex-end; border-radius: 10px 10px 2px 10px; }
+  .msg.bot  { background: #e8f0fe; color: #1a1a1a; align-self: flex-start; border-radius: 10px 10px 10px 2px; }
+  #chat-form { display: flex; gap: 0.5rem; }
+  #chat-input { flex: 1; padding: 0.6rem 0.9rem; border: 1px solid #ccc; border-radius: 8px; font-size: 0.9rem; }
+  #chat-form button { background: #1e3a5f; color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 8px; cursor: pointer; font-weight: 600; }
+
+  /* Announcements */
+  .announcement { border: 1px solid #e5e5e5; border-radius: 8px; padding: 0.9rem; margin-bottom: 0.75rem; }
+  .ann-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+  .ann-category { font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; text-transform: uppercase; }
+  .ann-category.EXAM     { background: #fee2e2; color: #991b1b; }
+  .ann-category.HW       { background: #fef3c7; color: #92400e; }
+  .ann-category.INFO     { background: #e0f2fe; color: #075985; }
+  .ann-category.SCHEDULE { background: #f3e8ff; color: #6b21a8; }
+  .ann-date { font-size: 0.75rem; color: #666; }
+  .ann-hash { font-size: 0.7rem; color: #999; font-family: monospace; margin-top: 0.4rem; word-break: break-all; }
+  .ann-group { font-size: 0.72rem; color: #555; margin-top: 0.3rem; }
+  .ack-btn { margin-top: 0.6rem; background: #16a34a; color: white; border: none; padding: 0.35rem 0.9rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+  .ack-btn:disabled { background: #d1fae5; color: #059669; cursor: default; }
+
+  /* Document verifier */
+  #drop-zone { border: 2px dashed #ccc; border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; color: #666; font-size: 0.9rem; transition: border-color 0.2s; }
+  #drop-zone.drag-over { border-color: #1e3a5f; background: #f0f4ff; }
+  #verify-result { margin-top: 0.75rem; padding: 0.75rem; border-radius: 8px; font-size: 0.85rem; display: none; }
+  #verify-result.valid   { background: #d1fae5; color: #065f46; }
+  #verify-result.invalid { background: #fee2e2; color: #991b1b; }
+  #doc-id-input { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 0.75rem; font-size: 0.9rem; }
+
+  .status { font-size: 0.8rem; color: #666; margin-top: 0.5rem; }
+  .empty  { color: #aaa; font-size: 0.85rem; text-align: center; padding: 1rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 Assistant Académique — Espace Étudiant</h1>
+  <div>
+    <span id="wallet-info">Non connecté</span>
+    <button id="connect-btn" onclick="connectWallet()">Connecter MetaMask</button>
+  </div>
+</header>
+
+<main>
+  <!-- Chat IA -->
+  <div class="card" id="chat-card">
+    <h2>💬 Assistant IA</h2>
+    <div id="chat-messages">
+      <div class="msg bot">Bonjour ! Connecte ton wallet MetaMask, puis pose-moi tes questions sur le cours.</div>
+    </div>
+    <form id="chat-form" onsubmit="sendMessage(event)">
+      <input id="chat-input" type="text" placeholder="Ex: Quand est le prochain examen ?" autocomplete="off">
+      <button type="submit">Envoyer</button>
+    </form>
+  </div>
+
+  <!-- Annonces -->
+  <div class="card">
+    <h2>📢 Annonces du cours</h2>
+    <div id="announcements-list">
+      <div class="empty">Connecte ton wallet pour voir les annonces.</div>
+    </div>
+    <button onclick="loadAnnouncements()" style="margin-top:0.5rem;font-size:0.8rem;color:#1e3a5f;background:none;border:none;cursor:pointer;text-decoration:underline">↺ Actualiser</button>
+  </div>
+
+  <!-- Vérificateur de document -->
+  <div class="card">
+    <h2>🔍 Vérifier un document</h2>
+    <input id="doc-id-input" type="number" placeholder="ID du document (ex: 1)" min="1">
+    <div id="drop-zone"
+      ondragover="event.preventDefault();this.classList.add('drag-over')"
+      ondragleave="this.classList.remove('drag-over')"
+      ondrop="handleDrop(event)"
+      onclick="document.getElementById('file-input').click()">
+      📄 Glisser-déposer un fichier ici ou cliquer pour choisir
+    </div>
+    <input type="file" id="file-input" style="display:none" onchange="verifyFile(this.files[0])">
+    <div id="verify-result"></div>
+  </div>
+</main>
+
+<!-- AcknowledgmentLog ABI (minimal) -->
+<script>
+const API = "http://localhost:3000";
+const ACK_LOG_ADDRESS = null; // sera rempli depuis /api/me ou .env exposé
+
+let userAddress = null;
+let userGroup   = null;
+let userRole    = null;
+
+// ── MetaMask ──────────────────────────────────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) return alert("MetaMask non détecté !");
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  userAddress = accounts[0];
+
+  // Récupérer rôle & groupe depuis le backend
+  const me = await fetch(`${API}/api/me?address=${userAddress}`).then(r => r.json());
+  userRole  = me.role;
+  userGroup = me.group;
+
+  document.getElementById("wallet-info").textContent =
+    `${userAddress.slice(0,6)}...${userAddress.slice(-4)} (${userRole}${userGroup ? " · " + userGroup : ""})`;
+
+  loadAnnouncements();
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+async function sendMessage(e) {
+  e.preventDefault();
+  if (!userAddress) return alert("Connecte ton wallet d'abord !");
+
+  const input   = document.getElementById("chat-input");
+  const question = input.value.trim();
+  if (!question) return;
+
+  addMessage(question, "user");
+  input.value = "";
+
+  addMessage("⏳ Réflexion en cours...", "bot", "thinking");
+
+  try {
+    const data = await fetch(`${API}/api/chat`, {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ question, address: userAddress }),
+    }).then(r => r.json());
+
+    document.getElementById("thinking")?.remove();
+    addMessage(data.answer || data.error, "bot");
+  } catch (err) {
+    document.getElementById("thinking")?.remove();
+    addMessage("Erreur de connexion au serveur.", "bot");
+  }
+}
+
+function addMessage(text, type, id) {
+  const div = document.createElement("div");
+  div.className = `msg ${type}`;
+  div.textContent = text;
+  if (id) div.id = id;
+  const box = document.getElementById("chat-messages");
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Annonces ──────────────────────────────────────────────────────────────────
+async function loadAnnouncements() {
+  if (!userAddress) return;
+  const list = document.getElementById("announcements-list");
+  list.innerHTML = "<div class='empty'>Chargement...</div>";
+
+  try {
+    const data = await fetch(`${API}/api/announcements?address=${userAddress}`).then(r => r.json());
+    const anns  = data.announcements || [];
+
+    if (anns.length === 0) {
+      list.innerHTML = "<div class='empty'>Aucune annonce pour ton groupe.</div>";
+      return;
+    }
+
+    list.innerHTML = "";
+    for (const a of anns.reverse()) {
+      const date = new Date(a.timestamp * 1000).toLocaleDateString("fr-FR");
+
+      // Vérifier si déjà lu
+      const ackData = await fetch(`${API}/api/acknowledge/${a.id}?address=${userAddress}`).then(r => r.json()).catch(() => ({}));
+      const isAcked = ackData.acknowledged;
+
+      list.insertAdjacentHTML("beforeend", `
+        <div class="announcement" id="ann-${a.id}">
+          <div class="ann-header">
+            <span class="ann-category ${a.category}">${a.category}</span>
+            <span class="ann-date">${date}</span>
+          </div>
+          <div class="ann-hash">${a.contentHash}</div>
+          <div class="ann-group">Groupe : ${a.targetGroup}</div>
+          <button class="ack-btn" id="ack-${a.id}"
+            onclick="acknowledge(${a.id})"
+            ${isAcked ? "disabled" : ""}>
+            ${isAcked ? "✓ Lu et confirmé on-chain" : "✅ Confirmer la lecture"}
+          </button>
+        </div>
+      `);
+    }
+  } catch (err) {
+    list.innerHTML = "<div class='empty'>Erreur de chargement.</div>";
+    console.error(err);
+  }
+}
+
+// ── Acknowledge via MetaMask ──────────────────────────────────────────────────
+async function acknowledge(announcementId) {
+  if (!window.ethereum || !userAddress) return alert("Connecte ton wallet !");
+
+  // ABI minimal de AcknowledgmentLog.acknowledge()
+  const ackAbi = [{ "inputs":[{"name":"announcementId","type":"uint256"}], "name":"acknowledge", "outputs":[], "stateMutability":"nonpayable", "type":"function" }];
+
+  try {
+    // Récupérer l'adresse du contrat depuis le backend
+    const info = await fetch(`${API}/`).then(r => r.json());
+    const ackAddress = info.contracts?.acknowledgmentLog;
+
+    if (!ackAddress) return alert("Adresse du contrat non trouvée");
+
+    // Vérifier et switcher sur le réseau Hardhat Local (chainId 31337 = 0x7a69)
+    const chainId = await window.ethereum.request({ method: "eth_chainId" });
+    if (chainId !== "0x7a69") {
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: "0x7a69" }],
+        });
+      } catch (switchErr) {
+        // Si le réseau n'existe pas encore dans MetaMask, l'ajouter
+        if (switchErr.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: "0x7a69",
+              chainName: "Hardhat Local",
+              rpcUrls: ["http://127.0.0.1:8545"],
+              nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+            }],
+          });
+        } else {
+          throw switchErr;
+        }
+      }
+    }
+
+    // Encoder l'appel : acknowledge(uint256)
+    // selector = keccak256("acknowledge(uint256)")[0:4] = 0x4b5809e1
+    const selector = "0x4b5809e1";
+    const paddedId = BigInt(announcementId).toString(16).padStart(64, "0");
+    const data     = selector + paddedId;
+
+    const tx = await window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{ from: userAddress, to: ackAddress, data }],
+    });
+
+    document.getElementById(`ack-${announcementId}`).disabled = true;
+    document.getElementById(`ack-${announcementId}`).textContent = "⏳ Transaction en attente...";
+
+    // Attendre ~2s et mettre à jour
+    setTimeout(() => {
+      const btn = document.getElementById(`ack-${announcementId}`);
+      if (btn) { btn.textContent = "✓ Lu et confirmé on-chain"; btn.disabled = true; }
+    }, 2500);
+
+  } catch (err) {
+    console.error(err);
+    alert("Transaction annulée ou échouée : " + err.message);
+  }
+}
+
+// ── Vérificateur de document ──────────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("drop-zone").classList.remove("drag-over");
+  const file = e.dataTransfer.files[0];
+  if (file) verifyFile(file);
+}
+
+async function verifyFile(file) {
+  if (!file) return;
+  const id = document.getElementById("doc-id-input").value;
+  if (!id) return alert("Entre l'ID du document à vérifier");
+
+  document.getElementById("drop-zone").textContent = `📄 ${file.name} — vérification...`;
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("id",   id);
+
+  try {
+    const result = document.getElementById("verify-result");
+    const data   = await fetch(`${API}/api/document/verify`, { method: "POST", body: formData }).then(r => r.json());
+
+    result.style.display = "block";
+    if (data.isValid) {
+      result.className   = "valid";
+      result.textContent = `✅ Document authentique — hash vérifié on-chain (${data.fileHash.slice(0,12)}...)`;
+    } else {
+      result.className   = "invalid";
+      result.textContent = `❌ Document modifié ou non enregistré — hash ne correspond pas`;
+    }
+    document.getElementById("drop-zone").textContent = `📄 ${file.name}`;
+  } catch (err) {
+    alert("Erreur de vérification : " + err.message);
+  }
+}
+
+// Auto-connect si déjà autorisé
+window.addEventListener("load", async () => {
+  if (window.ethereum) {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+    if (accounts.length > 0) { userAddress = accounts[0]; connectWallet(); }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Professeur</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; }
+  header { background: #1e3a5f; color: white; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.1rem; font-weight: 600; }
+  #connect-btn { background: white; color: #1e3a5f; border: none; padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+  #wallet-info { font-size: 0.8rem; opacity: 0.85; }
+  main { max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media(max-width:700px) { main { grid-template-columns: 1fr; } }
+
+  .card { background: white; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #1e3a5f; border-bottom: 2px solid #e8f0fe; padding-bottom: 0.5rem; }
+
+  label { display: block; font-size: 0.82rem; font-weight: 600; color: #444; margin-bottom: 0.3rem; margin-top: 0.7rem; }
+  input[type=text], textarea, select {
+    width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #ccc; border-radius: 7px;
+    font-size: 0.88rem; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 90px; }
+  .btn { display: block; width: 100%; margin-top: 1rem; background: #1e3a5f; color: white; border: none;
+    padding: 0.65rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #16305a; }
+  .btn.green { background: #16a34a; }
+  .btn.green:hover { background: #15803d; }
+
+  .result-box { margin-top: 0.75rem; padding: 0.75rem; border-radius: 7px; font-size: 0.82rem; display: none; word-break: break-all; }
+  .result-box.ok  { background: #d1fae5; color: #065f46; }
+  .result-box.err { background: #fee2e2; color: #991b1b; }
+
+  /* Acknowledgment tracker */
+  #ack-card { grid-column: 1 / -1; }
+  #ann-select { margin-bottom: 0.75rem; }
+  .ack-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .ack-table th { background: #f0f4ff; text-align: left; padding: 0.5rem 0.7rem; color: #1e3a5f; }
+  .ack-table td { padding: 0.5rem 0.7rem; border-bottom: 1px solid #f0f0f0; }
+  .ack-table tr:hover td { background: #fafafa; }
+  .badge-yes { background: #d1fae5; color: #065f46; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 700; font-size: 0.75rem; }
+  .hash-link { font-size: 0.75rem; color: #1e3a5f; text-decoration: none; font-family: monospace; }
+  .hash-link:hover { text-decoration: underline; }
+  .empty { color: #aaa; font-size: 0.85rem; text-align: center; padding: 1rem; }
+
+  /* File drop */
+  #file-drop { border: 2px dashed #ccc; border-radius: 8px; padding: 1.5rem; text-align: center;
+    cursor: pointer; color: #666; font-size: 0.88rem; margin-top: 0.4rem; transition: border-color 0.2s; }
+  #file-drop.drag-over { border-color: #1e3a5f; background: #f0f4ff; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>👨‍🏫 Dashboard Professeur</h1>
+  <div>
+    <span id="wallet-info">Non connecté</span>
+    <button id="connect-btn" onclick="connectWallet()">Connecter MetaMask</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- Publier une annonce -->
+  <div class="card">
+    <h2>📝 Publier une annonce</h2>
+
+    <label>Catégorie</label>
+    <select id="ann-category">
+      <option value="INFO">INFO — Information générale</option>
+      <option value="EXAM">EXAM — Examen</option>
+      <option value="HW">HW — Devoir / TP</option>
+      <option value="SCHEDULE">SCHEDULE — Emploi du temps</option>
+    </select>
+
+    <label>Groupe cible</label>
+    <select id="ann-group">
+      <option value="all">Tous les groupes</option>
+      <option value="MF1">MF1</option>
+      <option value="MF2">MF2</option>
+      <option value="MF3">MF3</option>
+    </select>
+
+    <label>Contenu de l'annonce</label>
+    <textarea id="ann-content" placeholder="Ex: L'examen final aura lieu le 15 janvier à 9h en salle B201."></textarea>
+
+    <button class="btn" onclick="publishAnnouncement()">📣 Publier on-chain</button>
+
+    <div id="ann-result" class="result-box"></div>
+  </div>
+
+  <!-- Uploader un document -->
+  <div class="card">
+    <h2>📄 Enregistrer un document</h2>
+
+    <label>Groupe cible</label>
+    <select id="doc-group">
+      <option value="all">Tous les groupes</option>
+      <option value="MF1">MF1</option>
+      <option value="MF2">MF2</option>
+      <option value="MF3">MF3</option>
+    </select>
+
+    <label>Fichier</label>
+    <div id="file-drop"
+      ondragover="event.preventDefault();this.classList.add('drag-over')"
+      ondragleave="this.classList.remove('drag-over')"
+      ondrop="handleFileDrop(event)"
+      onclick="document.getElementById('doc-file').click()">
+      📁 Glisser un fichier ici ou cliquer
+    </div>
+    <input type="file" id="doc-file" style="display:none" onchange="selectedFile=this.files[0]; document.getElementById('file-drop').textContent='📄 '+this.files[0].name">
+
+    <button class="btn green" onclick="uploadDocument()">🔗 Enregistrer le hash on-chain</button>
+
+    <div id="doc-result" class="result-box"></div>
+  </div>
+
+  <!-- Tracker acknowledgments -->
+  <div class="card" id="ack-card">
+    <h2>👁️ Qui a lu quoi ?</h2>
+
+    <label>Sélectionner une annonce</label>
+    <select id="ann-select" onchange="loadAcknowledgments()">
+      <option value="">— Choisir une annonce —</option>
+    </select>
+
+    <div id="ack-list"><div class="empty">Sélectionne une annonce pour voir les confirmations.</div></div>
+  </div>
+
+  <!-- Historique on-chain -->
+  <div class="card">
+    <h2>🔗 Annonces publiées</h2>
+    <div id="history-list"><div class="empty">Connecte ton wallet pour voir l'historique.</div></div>
+    <button onclick="loadHistory()" style="margin-top:0.5rem;font-size:0.8rem;color:#1e3a5f;background:none;border:none;cursor:pointer;text-decoration:underline">↺ Actualiser</button>
+  </div>
+
+</main>
+
+<script>
+const API = "http://localhost:3000";
+let userAddress = null;
+let selectedFile = null;
+let allAnnouncements = [];
+
+// ── MetaMask ──────────────────────────────────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) return alert("MetaMask non détecté !");
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  userAddress = accounts[0];
+
+  const me = await fetch(`${API}/api/me?address=${userAddress}`).then(r => r.json());
+  document.getElementById("wallet-info").textContent =
+    `${userAddress.slice(0,6)}...${userAddress.slice(-4)} (${me.role})`;
+
+  if (me.role !== "professor" && me.role !== "admin") {
+    alert("⚠️ Ce wallet n'a pas le rôle PROFESSOR. Demande à l'admin d'assigner le rôle.");
+  }
+
+  loadHistory();
+}
+
+// ── Publier une annonce ───────────────────────────────────────────────────────
+async function publishAnnouncement() {
+  if (!userAddress) return alert("Connecte ton wallet !");
+
+  const content     = document.getElementById("ann-content").value.trim();
+  const category    = document.getElementById("ann-category").value;
+  const targetGroup = document.getElementById("ann-group").value;
+
+  if (!content) return alert("Le contenu ne peut pas être vide.");
+
+  const result = document.getElementById("ann-result");
+  result.style.display = "block";
+  result.className = "result-box ok";
+  result.textContent = "⏳ Publication en cours...";
+
+  try {
+    const data = await fetch(`${API}/api/announcement`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content, category, targetGroup, publisherAddress: userAddress }),
+    }).then(r => r.json());
+
+    if (data.error) throw new Error(data.error);
+
+    result.textContent =
+      `✅ Publiée — ID #${data.id}\nHash : ${data.contentHash}\nTx : ${data.txHash}`;
+    document.getElementById("ann-content").value = "";
+    loadHistory();
+  } catch (err) {
+    result.className = "result-box err";
+    result.textContent = "❌ Erreur : " + err.message;
+  }
+}
+
+// ── Upload document ───────────────────────────────────────────────────────────
+function handleFileDrop(e) {
+  e.preventDefault();
+  document.getElementById("file-drop").classList.remove("drag-over");
+  selectedFile = e.dataTransfer.files[0];
+  if (selectedFile) document.getElementById("file-drop").textContent = "📄 " + selectedFile.name;
+}
+
+async function uploadDocument() {
+  if (!userAddress) return alert("Connecte ton wallet !");
+  if (!selectedFile) return alert("Choisis un fichier d'abord !");
+
+  const targetGroup = document.getElementById("doc-group").value;
+  const result      = document.getElementById("doc-result");
+
+  result.style.display = "block";
+  result.className = "result-box ok";
+  result.textContent = "⏳ Enregistrement du hash on-chain...";
+
+  const formData = new FormData();
+  formData.append("file",        selectedFile);
+  formData.append("targetGroup", targetGroup);
+
+  try {
+    const data = await fetch(`${API}/api/document`, { method: "POST", body: formData }).then(r => r.json());
+
+    if (data.error) throw new Error(data.error);
+
+    result.textContent =
+      `✅ Document enregistré !\nFichier : ${data.fileName}\nHash SHA-256 : ${data.fileHash}\nTx : ${data.txHash}`;
+  } catch (err) {
+    result.className = "result-box err";
+    result.textContent = "❌ Erreur : " + err.message;
+  }
+}
+
+// ── Historique annonces ───────────────────────────────────────────────────────
+async function loadHistory() {
+  const list = document.getElementById("history-list");
+  list.innerHTML = "<div class='empty'>Chargement...</div>";
+
+  try {
+    const data = await fetch(`${API}/api/announcements`).then(r => r.json());
+    allAnnouncements = data.announcements || [];
+
+    // Mettre à jour le select du tracker
+    const sel = document.getElementById("ann-select");
+    sel.innerHTML = '<option value="">— Choisir une annonce —</option>';
+    for (const a of allAnnouncements) {
+      const opt = document.createElement("option");
+      opt.value       = a.id;
+      opt.textContent = `#${a.id} — ${a.category} — ${a.targetGroup}`;
+      sel.appendChild(opt);
+    }
+
+    if (allAnnouncements.length === 0) {
+      list.innerHTML = "<div class='empty'>Aucune annonce publiée.</div>";
+      return;
+    }
+
+    list.innerHTML = "";
+    for (const a of [...allAnnouncements].reverse()) {
+      const date = new Date(a.timestamp * 1000).toLocaleDateString("fr-FR");
+      list.insertAdjacentHTML("beforeend", `
+        <div style="padding:0.75rem 0;border-bottom:1px solid #f0f0f0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem">
+            <strong>#${a.id} — ${a.category}</strong>
+            <span style="font-size:0.75rem;color:#666">${date} — ${a.targetGroup}</span>
+          </div>
+          <div style="font-family:monospace;font-size:0.72rem;color:#888;word-break:break-all">${a.contentHash}</div>
+        </div>
+      `);
+    }
+  } catch (err) {
+    list.innerHTML = "<div class='empty'>Erreur : " + err.message + "</div>";
+  }
+}
+
+// ── Acknowledgment tracker ────────────────────────────────────────────────────
+async function loadAcknowledgments() {
+  const id   = document.getElementById("ann-select").value;
+  const list = document.getElementById("ack-list");
+
+  if (!id) { list.innerHTML = "<div class='empty'>Sélectionne une annonce.</div>"; return; }
+
+  list.innerHTML = "<div class='empty'>Chargement...</div>";
+
+  try {
+    const data = await fetch(`${API}/api/announcement/${id}/acknowledgments`).then(r => r.json());
+    const acks = data.acknowledgments || [];
+
+    if (acks.length === 0) {
+      list.innerHTML = "<div class='empty'>Aucune confirmation reçue pour cette annonce.</div>";
+      return;
+    }
+
+    list.innerHTML = `
+      <table class="ack-table">
+        <thead><tr><th>Adresse étudiant</th><th>Date</th></tr></thead>
+        <tbody>
+          ${acks.map(a => `
+            <tr>
+              <td><span class="badge-yes">✓</span> <code>${a.student.slice(0,8)}...${a.student.slice(-6)}</code></td>
+              <td>${new Date(a.timestamp * 1000).toLocaleString("fr-FR")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <p style="font-size:0.78rem;color:#888;margin-top:0.5rem">${acks.length} confirmation(s) enregistrée(s) on-chain</p>
+    `;
+  } catch (err) {
+    list.innerHTML = "<div class='empty'>Erreur : " + err.message + "</div>";
+  }
+}
+
+window.addEventListener("load", async () => {
+  if (window.ethereum) {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+    if (accounts.length > 0) { userAddress = accounts[0]; connectWallet(); }
+  }
+});
+</script>
+</body>
+</html>

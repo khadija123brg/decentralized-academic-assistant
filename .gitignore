@@ -1,0 +1,29 @@
+# ── Variables d'environnement (JAMAIS pousser les clés privées !) ──
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# ── Node.js ───────────────────────────────────────────────────────
+node_modules/
+backend/node_modules/
+blockchain/node_modules/
+
+# ── Hardhat ───────────────────────────────────────────────────────
+blockchain/artifacts/
+blockchain/cache/
+blockchain/typechain-types/
+
+# ── Logs ──────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+
+# ── OS ────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Éditeurs ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.ntvs*
